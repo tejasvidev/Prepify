@@ -52,10 +52,10 @@ export default function Home() {
           </span>
           <span className="text-[20px] font-bold tracking-[-0.04em]">prepify</span>
         </a>
-        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--muted)]">
-          <span className="size-1.5 rounded-full bg-[#55b88a]" />
-          Platform foundation
-        </span>
+        <nav aria-label="Account" className="flex items-center gap-4 text-sm font-semibold">
+          <a href="/sign-in" className="text-[var(--muted)] hover:text-[var(--brand)]">Sign in</a>
+          <a href="/sign-up" className="rounded-full bg-[var(--brand)] px-4 py-2 text-white hover:bg-[var(--brand-dark)]">Create account</a>
+        </nav>
       </header>
 
       <section id="home" className="grid flex-1 items-center gap-12 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
@@ -158,7 +158,7 @@ export default function Home() {
 
       <footer className="flex flex-col gap-2 border-t border-[var(--border)] pt-5 text-xs text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
         <span>Prepify - Adaptive technical placement preparation</span>
-        <span>Phase 1 - Application foundation</span>
+        <span>Phase 7 - Interview and resume management</span>
       </footer>
     </main>
   );

@@ -6,3 +6,785 @@ generator client {
 datasource db {
   provider = "mysql"
 }
+
+enum PlacementGoal {
+  SERVICE_BASED_SDE
+  PRODUCT_BASED_SDE
+  CORE_ANALYST
+}
+
+enum AssessmentKind {
+  APTITUDE
+  QUIZ
+  MOCK
+}
+
+enum AssessmentAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum InterviewPreparationStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  PREPARED
+  TO_REVISE
+}
+
+enum CodingPlatform {
+  LEETCODE
+  CODECHEF
+  HACKERRANK
+  GEEKSFORGEEKS
+}
+
+enum PlatformSyncStatus {
+  STARTED
+  SUCCEEDED
+  PARTIAL
+  FAILED
+  UNAVAILABLE
+}
+
+enum CompetencyDimension {
+  DSA
+  CONSISTENCY
+  PRACTICE_DEPTH
+  TOPIC_BREADTH
+}
+
+enum CompetencyScoreStatus {
+  AVAILABLE
+  INSUFFICIENT_EVIDENCE
+  UNAVAILABLE
+}
+
+enum SkillGapStatus {
+  GAP
+  ON_TARGET
+  STRENGTH
+  UNAVAILABLE
+}
+
+enum RoadmapItemStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum AdaptiveEvaluationTrigger {
+  MANUAL
+  WEEKLY
+}
+
+enum AdaptiveEvaluationStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum UserNotificationType {
+  EVALUATION_CHANGED
+  RESOURCE_SUBMISSION_REVIEWED
+}
+
+enum ResourceSubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  WITHDRAWN
+}
+
+enum ResourceSubmissionDecision {
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+model User {
+  id                       String                      @id @default(cuid()) @db.VarChar(191)
+  name                     String                      @db.VarChar(255)
+  email                    String                      @unique @db.VarChar(255)
+  emailVerified            Boolean                     @default(false)
+  image                    String?                     @db.Text
+  role                     String                      @default("student") @db.VarChar(32)
+  createdAt                DateTime                    @default(now())
+  updatedAt                DateTime                    @updatedAt
+  sessions                 Session[]
+  accounts                 Account[]
+  studentProfile           StudentProfile?
+  auditEvents              AuditLog[]
+  topicProgress            LearnerTopicProgress[]
+  resourceBookmarks        ResourceBookmark[]
+  assessmentAttempts       AssessmentAttempt[]
+  interviewProgress        InterviewQuestionProgress[]
+  interviewBookmarks       InterviewQuestionBookmark[]
+  resumes                  Resume[]
+  platformConnections      ConnectedPlatform[]
+  competencySnapshots      CompetencySnapshot[]
+  createdWeightVersions    CompetencyWeightVersion[]   @relation("WeightVersionCreator")
+  createdBenchmarkVersions BenchmarkVersion[]          @relation("BenchmarkVersionCreator")
+  skillGapSnapshots        SkillGapSnapshot[]
+  roadmaps                 RoadmapVersion[]
+  adaptiveEvaluationRuns   AdaptiveEvaluationRun[]
+  notifications            UserNotification[]
+  resourceSubmissions      ResourceSubmission[]        @relation("ResourceSubmitter")
+  resourceReviews          ResourceSubmissionReview[]  @relation("ResourceReviewer")
+}
+
+model Session {
+  id        String   @id @default(cuid()) @db.VarChar(191)
+  expiresAt DateTime
+  token     String   @unique @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?  @db.VarChar(45)
+  userAgent String?  @db.Text
+  userId    String   @db.VarChar(191)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid()) @db.VarChar(191)
+  accountId             String    @db.VarChar(255)
+  providerId            String    @db.VarChar(100)
+  userId                String    @db.VarChar(191)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid()) @db.VarChar(191)
+  identifier String   @db.VarChar(255)
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model StudentProfile {
+  id                    String         @id @default(cuid()) @db.VarChar(191)
+  userId                String         @unique @db.VarChar(191)
+  user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution           String?        @db.VarChar(255)
+  discipline            String?        @db.VarChar(255)
+  graduationYear        Int?
+  placementGoal         PlacementGoal?
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+}
+
+model AuditLog {
+  id           String   @id @default(cuid()) @db.VarChar(191)
+  actorUserId  String?  @db.VarChar(191)
+  actorUser    User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorSource  String   @db.VarChar(32)
+  action       String   @db.VarChar(100)
+  targetUserId String?  @db.VarChar(191)
+  targetType   String   @default("user") @db.VarChar(32)
+  targetId     String?  @db.VarChar(191)
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  @@index([actorUserId])
+  @@index([targetUserId, createdAt])
+  @@index([targetType, targetId, createdAt])
+}
+
+model Subject {
+  id          String         @id @default(cuid()) @db.VarChar(191)
+  slug        String         @unique @db.VarChar(100)
+  name        String         @unique @db.VarChar(120)
+  description String?        @db.Text
+  isActive    Boolean        @default(true)
+  sortOrder   Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  units       LearningUnit[]
+}
+
+model LearningUnit {
+  id          String          @id @default(cuid()) @db.VarChar(191)
+  subjectId   String          @db.VarChar(191)
+  subject     Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  slug        String          @db.VarChar(120)
+  title       String          @db.VarChar(160)
+  description String?         @db.Text
+  sortOrder   Int             @default(0)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  topics      LearningTopic[]
+
+  @@unique([subjectId, slug])
+  @@index([subjectId, isActive, sortOrder])
+}
+
+model LearningTopic {
+  id                  String                 @id @default(cuid()) @db.VarChar(191)
+  unitId              String                 @db.VarChar(191)
+  unit                LearningUnit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  parentId            String?                @db.VarChar(191)
+  parent              LearningTopic?         @relation("TopicTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children            LearningTopic[]        @relation("TopicTree")
+  slug                String                 @db.VarChar(120)
+  title               String                 @db.VarChar(160)
+  description         String?                @db.Text
+  competencyDimension CompetencyDimension?
+  sortOrder           Int                    @default(0)
+  isActive            Boolean                @default(true)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  prerequisites       TopicPrerequisite[]    @relation("PrerequisiteTarget")
+  requiredFor         TopicPrerequisite[]    @relation("PrerequisiteSource")
+  resources           LearningResource[]
+  resourceSubmissions ResourceSubmission[]
+  progress            LearnerTopicProgress[]
+  assessments         Assessment[]
+  assessmentQuestions AssessmentQuestion[]
+  roadmapItems        RoadmapItem[]
+
+  @@unique([unitId, parentId, slug])
+  @@index([unitId, parentId, isActive, sortOrder])
+}
+
+model TopicPrerequisite {
+  topicId        String        @db.VarChar(191)
+  prerequisiteId String        @db.VarChar(191)
+  topic          LearningTopic @relation("PrerequisiteTarget", fields: [topicId], references: [id], onDelete: Cascade)
+  prerequisite   LearningTopic @relation("PrerequisiteSource", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+
+  @@id([topicId, prerequisiteId])
+  @@index([prerequisiteId])
+}
+
+model LearningResource {
+  id           String              @id @default(cuid()) @db.VarChar(191)
+  topicId      String              @db.VarChar(191)
+  topic        LearningTopic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  title        String              @db.VarChar(200)
+  description  String?             @db.Text
+  url          String              @db.VarChar(2048)
+  kind         String              @default("article") @db.VarChar(32)
+  difficulty   String?             @db.VarChar(24)
+  isActive     Boolean             @default(true)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  bookmarks    ResourceBookmark[]
+  submissionId String?             @unique @db.VarChar(191)
+  submission   ResourceSubmission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+
+  @@index([topicId, isActive, kind])
+}
+
+model ResourceSubmission {
+  id                String                     @id @default(cuid()) @db.VarChar(191)
+  studentId         String                     @db.VarChar(191)
+  student           User                       @relation("ResourceSubmitter", fields: [studentId], references: [id], onDelete: Cascade)
+  topicId           String                     @db.VarChar(191)
+  topic             LearningTopic              @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  title             String                     @db.VarChar(200)
+  description       String?                    @db.Text
+  url               String                     @db.VarChar(2048)
+  kind              String                     @default("article") @db.VarChar(32)
+  status            ResourceSubmissionStatus   @default(PENDING)
+  reviews           ResourceSubmissionReview[]
+  publishedResource LearningResource?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  @@index([studentId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model ResourceSubmissionReview {
+  id           String                     @id @default(cuid()) @db.VarChar(191)
+  submissionId String                     @db.VarChar(191)
+  submission   ResourceSubmission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewerId   String?                    @db.VarChar(191)
+  reviewer     User?                      @relation("ResourceReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  decision     ResourceSubmissionDecision
+  reason       String                     @db.VarChar(1000)
+  createdAt    DateTime                   @default(now())
+
+  @@index([submissionId, createdAt])
+  @@index([reviewerId, createdAt])
+}
+
+model LearnerTopicProgress {
+  userId      String        @db.VarChar(191)
+  topicId     String        @db.VarChar(191)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic       LearningTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  status      String        @default("not_started") @db.VarChar(24)
+  startedAt   DateTime?
+  completedAt DateTime?
+  updatedAt   DateTime      @updatedAt
+
+  @@id([userId, topicId])
+  @@index([userId, status, updatedAt])
+}
+
+model ResourceBookmark {
+  userId     String           @db.VarChar(191)
+  resourceId String           @db.VarChar(191)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   LearningResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now())
+
+  @@id([userId, resourceId])
+  @@index([resourceId])
+}
+
+model AptitudeCategory {
+  id        String          @id @default(cuid()) @db.VarChar(191)
+  slug      String          @unique @db.VarChar(100)
+  name      String          @unique @db.VarChar(120)
+  sortOrder Int             @default(0)
+  isActive  Boolean         @default(true)
+  topics    AptitudeTopic[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+model AptitudeTopic {
+  id         String               @id @default(cuid()) @db.VarChar(191)
+  categoryId String               @db.VarChar(191)
+  category   AptitudeCategory     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  slug       String               @db.VarChar(120)
+  name       String               @db.VarChar(160)
+  sortOrder  Int                  @default(0)
+  isActive   Boolean              @default(true)
+  questions  AssessmentQuestion[]
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  @@unique([categoryId, slug])
+  @@index([categoryId, isActive, sortOrder])
+}
+
+model Assessment {
+  id               String               @id @default(cuid()) @db.VarChar(191)
+  title            String               @db.VarChar(200)
+  description      String?              @db.Text
+  instructions     String?              @db.Text
+  kind             AssessmentKind
+  learningTopicId  String?              @db.VarChar(191)
+  learningTopic    LearningTopic?       @relation(fields: [learningTopicId], references: [id], onDelete: SetNull)
+  durationMinutes  Int?
+  questionLimit    Int?
+  difficultyFilter String?              @db.VarChar(24)
+  contentVersion   Int                  @default(1)
+  isPublished      Boolean              @default(false)
+  questions        AssessmentQuestion[]
+  attempts         AssessmentAttempt[]
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([kind, isPublished, updatedAt])
+  @@index([learningTopicId, isPublished])
+}
+
+model AssessmentQuestion {
+  id              String         @id @default(cuid()) @db.VarChar(191)
+  assessmentId    String         @db.VarChar(191)
+  assessment      Assessment     @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  aptitudeTopicId String?        @db.VarChar(191)
+  aptitudeTopic   AptitudeTopic? @relation(fields: [aptitudeTopicId], references: [id], onDelete: SetNull)
+  learningTopicId String?        @db.VarChar(191)
+  learningTopic   LearningTopic? @relation(fields: [learningTopicId], references: [id], onDelete: SetNull)
+  prompt          String         @db.Text
+  options         Json
+  correctOption   Int
+  explanation     String?        @db.Text
+  difficulty      String         @default("medium") @db.VarChar(24)
+  version         Int            @default(1)
+  sortOrder       Int            @default(0)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([assessmentId, isActive, sortOrder])
+  @@index([aptitudeTopicId, isActive])
+  @@index([learningTopicId, isActive])
+}
+
+model AssessmentAttempt {
+  id                String                  @id @default(cuid()) @db.VarChar(191)
+  userId            String                  @db.VarChar(191)
+  user              User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessmentId      String                  @db.VarChar(191)
+  assessment        Assessment              @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  assessmentVersion Int
+  status            AssessmentAttemptStatus @default(IN_PROGRESS)
+  startedAt         DateTime                @default(now())
+  expiresAt         DateTime?
+  submittedAt       DateTime?
+  score             Int?
+  correctCount      Int?
+  totalCount        Int
+  elapsedSeconds    Int?
+  items             AssessmentAttemptItem[]
+
+  @@index([userId, status, startedAt])
+  @@index([assessmentId, submittedAt])
+}
+
+model AssessmentAttemptItem {
+  id             String            @id @default(cuid()) @db.VarChar(191)
+  attemptId      String            @db.VarChar(191)
+  attempt        AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId     String            @db.VarChar(191)
+  snapshot       Json
+  selectedOption Int?
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+}
+
+model InterviewCategory {
+  id        String              @id @default(cuid()) @db.VarChar(191)
+  slug      String              @unique @db.VarChar(100)
+  name      String              @unique @db.VarChar(160)
+  sortOrder Int                 @default(0)
+  isActive  Boolean             @default(true)
+  questions InterviewQuestion[]
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+}
+
+model InterviewQuestion {
+  id              String                      @id @default(cuid()) @db.VarChar(191)
+  categoryId      String                      @db.VarChar(191)
+  category        InterviewCategory           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  prompt          String                      @db.Text
+  referenceAnswer String?                     @db.Text
+  referenceUrl    String?                     @db.VarChar(2048)
+  difficulty      String                      @default("medium") @db.VarChar(24)
+  sortOrder       Int                         @default(0)
+  isPublished     Boolean                     @default(false)
+  progress        InterviewQuestionProgress[]
+  bookmarks       InterviewQuestionBookmark[]
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+
+  @@index([categoryId, isPublished, difficulty, sortOrder])
+}
+
+model InterviewQuestionProgress {
+  userId     String                     @db.VarChar(191)
+  questionId String                     @db.VarChar(191)
+  user       User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   InterviewQuestion          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  status     InterviewPreparationStatus @default(NOT_STARTED)
+  updatedAt  DateTime                   @updatedAt
+
+  @@id([userId, questionId])
+  @@index([userId, status, updatedAt])
+}
+
+model InterviewQuestionBookmark {
+  userId     String            @db.VarChar(191)
+  questionId String            @db.VarChar(191)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   InterviewQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime          @default(now())
+
+  @@id([userId, questionId])
+  @@index([questionId])
+}
+
+model Resume {
+  id         String          @id @default(cuid()) @db.VarChar(191)
+  userId     String          @db.VarChar(191)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String          @db.VarChar(120)
+  targetRole String?         @db.VarChar(160)
+  versions   ResumeVersion[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model ResumeVersion {
+  id               String   @id @default(cuid()) @db.VarChar(191)
+  resumeId         String   @db.VarChar(191)
+  resume           Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  versionNumber    Int
+  originalFilename String   @db.VarChar(255)
+  storageKey       String   @unique @db.VarChar(36)
+  mimeType         String   @db.VarChar(120)
+  sizeBytes        Int
+  sha256           String   @db.Char(64)
+  notes            String?  @db.VarChar(500)
+  uploadedAt       DateTime @default(now())
+
+  @@unique([resumeId, versionNumber])
+  @@index([resumeId, uploadedAt])
+}
+
+model ConnectedPlatform {
+  id             String           @id @default(cuid()) @db.VarChar(191)
+  userId         String           @db.VarChar(191)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform       CodingPlatform
+  externalHandle String           @db.VarChar(255)
+  profileUrl     String?          @db.VarChar(2048)
+  consentedAt    DateTime
+  disconnectedAt DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  syncs          PlatformSync[]
+  activities     CodingActivity[]
+
+  @@unique([userId, platform])
+  @@index([userId, disconnectedAt])
+}
+
+model PlatformSync {
+  id              String             @id @default(cuid()) @db.VarChar(191)
+  connectionId    String             @db.VarChar(191)
+  connection      ConnectedPlatform  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  status          PlatformSyncStatus
+  startedAt       DateTime           @default(now())
+  finishedAt      DateTime?
+  activityCount   Int                @default(0)
+  availableFields Json?
+  errorCode       String?            @db.VarChar(80)
+  safeMessage     String?            @db.VarChar(500)
+
+  @@index([connectionId, startedAt])
+}
+
+model CodingActivity {
+  id                 String            @id @default(cuid()) @db.VarChar(191)
+  connectionId       String            @db.VarChar(191)
+  connection         ConnectedPlatform @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  externalActivityId String            @db.VarChar(255)
+  externalProblemId  String?           @db.VarChar(255)
+  title              String?           @db.VarChar(500)
+  topic              String?           @db.VarChar(255)
+  difficulty         String?           @db.VarChar(32)
+  completionStatus   String?           @db.VarChar(32)
+  activityAt         DateTime?
+  retrievedAt        DateTime          @default(now())
+  sourceMetadata     Json?
+
+  @@unique([connectionId, externalActivityId])
+  @@index([connectionId, activityAt])
+  @@index([topic, difficulty, completionStatus])
+}
+
+model CompetencyWeightVersion {
+  id              String               @id @default(cuid()) @db.VarChar(191)
+  version         Int                  @unique
+  label           String               @db.VarChar(120)
+  rulesetVersion  String               @db.VarChar(40)
+  configuration   Json
+  isActive        Boolean              @default(false)
+  createdByUserId String?              @db.VarChar(191)
+  createdBy       User?                @relation("WeightVersionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime             @default(now())
+  snapshots       CompetencySnapshot[]
+
+  @@index([isActive, version])
+}
+
+model CompetencySnapshot {
+  id                  String                  @id @default(cuid()) @db.VarChar(191)
+  userId              String                  @db.VarChar(191)
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weightVersionId     String                  @db.VarChar(191)
+  weightVersion       CompetencyWeightVersion @relation(fields: [weightVersionId], references: [id], onDelete: Restrict)
+  asOfAt              DateTime
+  inputFingerprint    String                  @db.Char(64)
+  sourceActivityCount Int
+  createdAt           DateTime                @default(now())
+  scores              CompetencyScore[]
+  skillGapSnapshots   SkillGapSnapshot[]
+  roadmaps            RoadmapVersion[]
+  adaptiveRuns        AdaptiveEvaluationRun[]
+
+  @@unique([userId, weightVersionId, inputFingerprint])
+  @@index([userId, createdAt])
+}
+
+model BenchmarkVersion {
+  id              String                @id @default(cuid()) @db.VarChar(191)
+  placementGoal   PlacementGoal
+  version         Int
+  label           String                @db.VarChar(120)
+  rationale       String                @db.VarChar(1000)
+  isActive        Boolean               @default(true)
+  effectiveAt     DateTime              @default(now())
+  createdByUserId String?               @db.VarChar(191)
+  createdBy       User?                 @relation("BenchmarkVersionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  targets         CompetencyBenchmark[]
+  gapSnapshots    SkillGapSnapshot[]
+  createdAt       DateTime              @default(now())
+
+  @@unique([placementGoal, version])
+  @@index([placementGoal, isActive, version])
+}
+
+model CompetencyBenchmark {
+  id                 String              @id @default(cuid()) @db.VarChar(191)
+  benchmarkVersionId String              @db.VarChar(191)
+  benchmarkVersion   BenchmarkVersion    @relation(fields: [benchmarkVersionId], references: [id], onDelete: Restrict)
+  dimension          CompetencyDimension
+  targetValue        Decimal             @db.Decimal(5, 2)
+
+  @@unique([benchmarkVersionId, dimension])
+  @@index([dimension])
+}
+
+model SkillGapSnapshot {
+  id                   String                  @id @default(cuid()) @db.VarChar(191)
+  userId               String                  @db.VarChar(191)
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  competencySnapshotId String                  @db.VarChar(191)
+  competencySnapshot   CompetencySnapshot      @relation(fields: [competencySnapshotId], references: [id], onDelete: Restrict)
+  benchmarkVersionId   String                  @db.VarChar(191)
+  benchmarkVersion     BenchmarkVersion        @relation(fields: [benchmarkVersionId], references: [id], onDelete: Restrict)
+  placementGoal        PlacementGoal
+  gaps                 SkillGap[]
+  roadmaps             RoadmapVersion[]
+  adaptiveRuns         AdaptiveEvaluationRun[]
+  createdAt            DateTime                @default(now())
+
+  @@unique([userId, competencySnapshotId, benchmarkVersionId], map: "sg_user_comp_bench_key")
+  @@index([userId, createdAt])
+}
+
+model SkillGap {
+  id           String              @id @default(cuid()) @db.VarChar(191)
+  snapshotId   String              @db.VarChar(191)
+  snapshot     SkillGapSnapshot    @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  dimension    CompetencyDimension
+  status       SkillGapStatus
+  learnerValue Decimal?            @db.Decimal(5, 2)
+  targetValue  Decimal             @db.Decimal(5, 2)
+  delta        Decimal?            @db.Decimal(6, 2)
+  priorityRank Int?
+  explanation  String              @db.VarChar(1000)
+
+  @@unique([snapshotId, dimension])
+  @@index([snapshotId, status, priorityRank])
+}
+
+model RoadmapVersion {
+  id                   String                  @id @default(cuid()) @db.VarChar(191)
+  userId               String                  @db.VarChar(191)
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  competencySnapshotId String                  @db.VarChar(191)
+  competencySnapshot   CompetencySnapshot      @relation(fields: [competencySnapshotId], references: [id], onDelete: Restrict)
+  skillGapSnapshotId   String                  @db.VarChar(191)
+  skillGapSnapshot     SkillGapSnapshot        @relation(fields: [skillGapSnapshotId], references: [id], onDelete: Restrict)
+  placementGoal        PlacementGoal
+  version              Int
+  inputFingerprint     String                  @db.Char(64)
+  changeSummary        String                  @db.VarChar(2000)
+  isCurrent            Boolean                 @default(true)
+  items                RoadmapItem[]
+  adaptiveRuns         AdaptiveEvaluationRun[]
+  createdAt            DateTime                @default(now())
+
+  @@unique([userId, version])
+  @@index([userId, isCurrent, createdAt])
+  @@index([skillGapSnapshotId])
+}
+
+model RoadmapItem {
+  id               String            @id @default(cuid()) @db.VarChar(191)
+  roadmapVersionId String            @db.VarChar(191)
+  roadmapVersion   RoadmapVersion    @relation(fields: [roadmapVersionId], references: [id], onDelete: Cascade)
+  topicId          String            @db.VarChar(191)
+  topic            LearningTopic     @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  priority         Int
+  reason           String            @db.VarChar(1000)
+  prerequisites    Json
+  resources        Json
+  status           RoadmapItemStatus @default(NOT_STARTED)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([roadmapVersionId, topicId])
+  @@index([roadmapVersionId, priority])
+}
+
+model AdaptiveEvaluationRun {
+  id                   String                    @id @default(cuid()) @db.VarChar(191)
+  userId               String                    @db.VarChar(191)
+  user                 User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trigger              AdaptiveEvaluationTrigger
+  status               AdaptiveEvaluationStatus  @default(QUEUED)
+  idempotencyKey       String                    @db.VarChar(191)
+  attempt              Int                       @default(0)
+  startedAt            DateTime?
+  finishedAt           DateTime?
+  competencySnapshotId String?                   @db.VarChar(191)
+  competencySnapshot   CompetencySnapshot?       @relation(fields: [competencySnapshotId], references: [id], onDelete: SetNull)
+  skillGapSnapshotId   String?                   @db.VarChar(191)
+  skillGapSnapshot     SkillGapSnapshot?         @relation(fields: [skillGapSnapshotId], references: [id], onDelete: SetNull)
+  roadmapVersionId     String?                   @db.VarChar(191)
+  roadmapVersion       RoadmapVersion?           @relation(fields: [roadmapVersionId], references: [id], onDelete: SetNull)
+  summary              String?                   @db.VarChar(1000)
+  errorCode            String?                   @db.VarChar(80)
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+model UserNotification {
+  id        String               @id @default(cuid()) @db.VarChar(191)
+  userId    String               @db.VarChar(191)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      UserNotificationType
+  title     String               @db.VarChar(160)
+  body      String               @db.VarChar(1000)
+  href      String               @db.VarChar(500)
+  dedupeKey String               @db.VarChar(191)
+  readAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt])
+}
+
+model CompetencyScore {
+  id                      String                @id @default(cuid()) @db.VarChar(191)
+  snapshotId              String                @db.VarChar(191)
+  snapshot                CompetencySnapshot    @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  dimension               CompetencyDimension
+  status                  CompetencyScoreStatus
+  score                   Decimal?              @db.Decimal(5, 2)
+  availableFeatureWeights Json
+  evidence                Json
+  explanation             String                @db.VarChar(1000)
+
+  @@unique([snapshotId, dimension])
+  @@index([dimension, status])
+}

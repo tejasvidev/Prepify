@@ -65,12 +65,16 @@ benchmarks, skill-gap analysis and adaptive recommendations.
     platform.
 -   Integrate activity from LeetCode, CodeChef, HackerRank and
     GeeksforGeeks where access is available and permitted.
+-   Provide a curated, topic-tagged index of outbound practice problems
+    on supported external problem platforms.
 -   Normalize heterogeneous coding activity into a common
     representation.
 -   Assess learners across four distinct competency dimensions.
 -   Compare learner competency with a selected placement-tier benchmark.
 -   Identify and prioritize skill gaps.
 -   Generate prerequisite-aware learning roadmaps.
+-   Preserve versioned, explainable competency snapshots from coding
+    activity, with missing evidence reported explicitly.
 -   Support DSA, DBMS, OS, CN, aptitude and interview preparation.
 -   Provide topic-wise quizzes and full-length mock tests.
 -   Support secure resume file management.
@@ -331,6 +335,18 @@ Initial platforms:
 A failed external synchronization must not make the rest of Prepify
 unavailable.
 
+### Curated external practice index
+
+The initial student release includes a small static starter list of
+coding problems grouped by external platform, with problem name, topic,
+difficulty and a direct link to the platform's problem page. The initial
+link destinations include LeetCode, CodeChef and HackerEarth. HackerEarth
+is included as an outbound practice destination only; it is not added to
+the coding-activity integration or profile-sync scope. This directory
+does not host source text, code execution or judging, and it does not
+claim to track an external submission. Curated entries remain distinct
+from imported activity and can be expanded as problem links are reviewed.
+
 ## 5.4 Unified coding activity
 
 Normalize available source records into a common activity
@@ -388,6 +404,41 @@ The proposed scoring rubric is:
 
 Each dimension is intended to be represented on a 0--100 scale.
 
+**Initial provisional rule set (`rule-v1`)**
+
+The source paper's numeric weights and normalization thresholds were not
+present in the repository when Phase 9 was implemented. The following
+starting values are explicit, configurable domain judgments. They are not
+empirically validated and must not be represented as research findings.
+Weights are stored as integer basis points per dimension and total 1000.
+
+  -----------------------------------------------------------------------
+  Dimension                 Solved/frequency  Difficulty  Recency  Coverage
+  ------------------------- ----------------- ----------- -------- --------
+  DSA                       250               250         100      400
+  Consistency               200               0           800      0
+  Coding Practice Depth     150               700         100      50
+  Topic Coverage Breadth    100               0           100      800
+  -----------------------------------------------------------------------
+
+For Consistency, the `solved/frequency` feature is the share of distinct
+practice days in the trailing 28 days, capped at 14 days for a full
+feature score. For the other dimensions it is distinct solved problems,
+capped at 50. Difficulty averages known solved-problem levels (Easy 25,
+Medium 65, Hard 100). Recency uses a 30-day half-life from the latest
+known activity timestamp. Coverage is the distinct reported topic count,
+capped at eight. Available feature weights are renormalized if source
+fields are missing. A dimension remains unavailable until it has at least
+five status-known problems for DSA, two timestamped practice days in the
+last 28 days for Consistency, three solved problems with known difficulty
+for Coding Practice Depth, or two distinct reported topics for Topic
+Coverage Breadth. These provisional thresholds and formulas are stored
+with the scoring configuration and ruleset version so later versions do
+not rewrite historical snapshots.
+
+Scores are clamped to 0--100 by the feature normalizers and stored to two
+decimal places using standard nearest-hundredth rounding.
+
 **Requirements**
 
 -   Calculate each dimension independently.
@@ -402,6 +453,8 @@ Each dimension is intended to be represented on a 0--100 scale.
     and configuration.
 -   Record the scoring configuration/version used for every snapshot.
 -   Support synthetic learner profiles for pre-deployment validation.
+-   Let administrators create new weight versions without mutating prior
+    configurations; record the actor in the audit log.
 
 **Missing-data handling**
 
@@ -473,6 +526,14 @@ For each competency dimension:
     versions.
 -   Handle unavailable competency dimensions without fabricating a gap.
 
+Phase 10 data policy: numeric target vectors are not seeded because this
+plan does not provide source-backed values. An administrator must document
+the source and rationale for each four-dimension vector. Each change creates
+a new benchmark version; prior versions remain available to explain historic
+comparisons. Positive deltas are ranked largest first, with the research
+dimension order as a deterministic tie-breaker. These are configurable
+reference profiles, not validated hiring thresholds.
+
 ## 5.8 Personalized roadmap engine
 
 Generate a learner-specific roadmap using:
@@ -509,6 +570,14 @@ Generate a learner-specific roadmap using:
     change.
 -   Preserve roadmap versions/history.
 -   Explain why an item was added, reprioritized or removed.
+
+Phase 11 implementation policy: learning-topic competency alignment is
+administrator-configured; the roadmap does not infer dimension mappings from
+topic names. It uses active admin-managed learning resources, including
+external practice links, and the configured prerequisite graph. Changes to
+gaps, goal, topic mapping, prerequisites, resources or topic progress can
+produce a new roadmap version. When the generated inputs are unchanged, the
+active version is retained.
 -   Avoid unnecessary regeneration when inputs have not materially
     changed.
 
@@ -828,6 +897,13 @@ application should support:
 -   Avoid generating identical roadmap versions without a meaningful
     input change.
 -   Use durable scheduling appropriate to the deployment environment.
+
+Phase 12 implementation policy: scheduled evaluation is invoked through
+an authenticated server endpoint and persisted per learner with an
+idempotency key. Deployment must configure an external durable scheduler;
+the application does not rely on an in-memory timer. When an authorized
+platform adapter is unavailable, record that source status truthfully and
+continue evaluation from already imported activity.
 
 ## 5.21 Full administration panel
 
@@ -1217,9 +1293,10 @@ before moving to the next. Phase prompts must refer to this document and
                           and resume management   secure resume lifecycle
                                                   work
 
-  8                       Coding platform         Available source data
-                          adapters and unified    imports and normalizes
-                          activity                safely
+  8                       Coding platform         Consented profile and
+                          adapters, unified       sync foundation plus
+                          activity and outbound  curated outbound
+                          practice links         practice problem list
 
   9                       Competency scoring and  Synthetic profiles
                           historical snapshots    produce explainable,

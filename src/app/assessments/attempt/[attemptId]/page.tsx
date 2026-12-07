@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { AssessmentCountdown } from "@/components/assessment-countdown";
+import { SignOutButton } from "@/components/sign-out-button";
+import { requireStudent } from "@/lib/auth-guards";
+import { assessmentItemSnapshotSchema } from "@/lib/assessment-snapshot";
+import { prisma } from "@/lib/db/prisma";
+import { saveAssessmentAnswer, submitAssessmentAttempt } from "../../actions";
+
+export const instant = false;
+
+export default async function AssessmentAttemptPage({ params, searchParams }: { params: Promise<{ attemptId: string }>; searchParams: Promise<{ notice?: string }> }) {
+  const user = await requireStudent();
+  const [{ attemptId }, { notice }] = await Promise.all([params, searchParams]);
+  const attempt = await prisma.assessmentAttempt.findFirst({ where: { id: attemptId, userId: user.id }, include: { assessment: { select: { title: true, instructions: true, kind: true } }, items: { orderBy: { id: "asc" } } } });
+  if (!attempt) notFound();
+  if (attempt.status === "SUBMITTED") redirect(`/assessments/results/${attempt.id}`);
+  const items = attempt.items.map((item) => ({ item, snapshot: assessmentItemSnapshotSchema.safeParse(item.snapshot) }));
+  if (items.some(({ snapshot }) => !snapshot.success)) notFound();
+  const timeExpired = Boolean(attempt.expiresAt && attempt.expiresAt <= new Date());
+  return <main className="min-h-screen bg-[#f7f8fc]"><header className="border-b border-[var(--border)] bg-white"><div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-5"><Link href="/assessments" className="text-xl font-bold">prepify</Link><SignOutButton /></div></header><section className="mx-auto max-w-4xl px-5 py-10"><Link href="/assessments" className="text-sm font-semibold text-[var(--brand)]">← Assessments</Link><div className="mt-4 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[var(--brand)]">{attempt.assessment.kind} · version {attempt.assessmentVersion}</p><h1 className="mt-1 text-3xl font-semibold">{attempt.assessment.title}</h1><p className="mt-1 text-sm text-[var(--muted)]">{attempt.totalCount} questions · started {attempt.startedAt.toLocaleString()}</p></div>{attempt.expiresAt && !timeExpired && <AssessmentCountdown attemptId={attempt.id} expiresAt={attempt.expiresAt.toISOString()} />}</div>{attempt.assessment.instructions && <p className="mt-5 rounded-xl bg-white p-4 text-sm leading-6">{attempt.assessment.instructions}</p>}{timeExpired && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Time is up. Submit now to finalize your saved answers. Changes are no longer accepted.</p>}{notice && <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{notice === "answer-saved" ? "Answer saved." : notice === "question-unavailable" ? "That question could not be saved." : "The attempt could not be updated."}</p>}
+    <div className="mt-6 space-y-4">{items.map(({ item, snapshot }, index) => { if (!snapshot.success) return null; const question = snapshot.data; return <article key={item.id} className="rounded-2xl border border-[var(--border)] bg-white p-5"><p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Question {index + 1} · {question.difficulty}{question.aptitudeTopicName ? ` · ${question.aptitudeCategoryName}: ${question.aptitudeTopicName}` : ""}</p><h2 className="mt-2 font-semibold leading-7">{question.prompt}</h2><form action={saveAssessmentAnswer} className="mt-4"><input type="hidden" name="attemptId" value={attempt.id} /><input type="hidden" name="questionId" value={question.questionId} /><fieldset disabled={timeExpired}><legend className="sr-only">Answer for question {index + 1}</legend><div className="space-y-2">{question.options.map((option, optionIndex) => <label key={optionIndex} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] p-3 text-sm has-[:checked]:border-[var(--brand)] has-[:checked]:bg-[#f3f5fb]"><input type="radio" name="selectedOption" value={optionIndex} required defaultChecked={item.selectedOption === optionIndex} className="mt-0.5 accent-[var(--brand)]" /><span>{String.fromCharCode(65 + optionIndex)}. {option}</span></label>)}</div><button className="mt-3 rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--brand)] disabled:opacity-50" disabled={timeExpired}>Save answer</button></fieldset></form></article>; })}</div>
+    <form action={submitAssessmentAttempt} className="mt-6 rounded-2xl border border-[var(--border)] bg-white p-5"><input type="hidden" name="attemptId" value={attempt.id} /><p className="text-sm text-[var(--muted)]">Submit ends the attempt. Saved answers are graded on the server; explanations appear after submission.</p><button className="mt-3 rounded-full bg-[var(--brand)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]">{timeExpired ? "Finalize attempt" : "Submit assessment"}</button></form>
+  </section></main>;
+}
